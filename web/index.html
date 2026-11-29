@@ -180,6 +180,9 @@ button,select,input{font-family:inherit}
 .lb-rank{width:18px;color:var(--text-faint);font-weight:700;font-size:12px;flex-shrink:0}
 .lb-name{flex:1;min-width:0;display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lb-streak{font-weight:700;color:var(--text);flex-shrink:0;font-size:12.5px}
+.lb-name.wrap{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+.lb-stat{flex-shrink:0;font-weight:700;font-size:12.5px;text-align:right;white-space:nowrap}
+.lb-stat.dim{color:var(--text-dim)}
 
 /* HABITS PAGE */
 .habits-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px}
@@ -302,9 +305,34 @@ input[type=date].dd{color-scheme:dark}
   .nav-list{flex-direction:row;margin-bottom:0;overflow-x:auto}
   .nav-item span{display:none}
   .side-label,.habit-mini-list,.streak-badge-bottom,.sidebar-data-tools{display:none}
-  .main{padding:20px}
-  .stat-grid{grid-template-columns:repeat(2,1fr)}
-  .grid-2,.grid-3{grid-template-columns:1fr}
+  .main{padding:16px}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+  .grid-2,.grid-3{grid-template-columns:minmax(0,1fr)}
+  .card{padding:16px}
+  .stat-card .stat-head{margin-bottom:10px}
+  .stat-value{font-size:24px}
+  /* never wider than the phone screen */
+  html,body{overflow-x:hidden;max-width:100%}
+  .app,.main,.card{min-width:0;max-width:100%}
+  /* habit log: name on top, streak + button on a second line */
+  .habit-row{flex-wrap:wrap;gap:8px 10px}
+  .habit-row .info{flex:1 1 100%}
+  .habit-row .name-line{white-space:normal}
+  .habit-row .meta{flex:1;min-width:0}
+  .log-nav{width:100%}
+  .log-nav input[type=date]{flex:1;min-width:0}
+  /* leaderboards: full habit names, smaller numbers */
+  .lb-row{gap:8px}
+  .lb-name{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+  .lb-stat,.lb-streak{font-size:11.5px}
+  /* heatmaps shrink to fit the screen instead of scrolling sideways */
+  .heatmap-scroll{overflow-x:hidden}
+  .heatmap-months,.heatmap-body{gap:2px;width:100%}
+  .heatmap-week{flex:1 1 0;min-width:0;gap:2px}
+  .heatmap-month-label{flex:1 1 0;width:auto;min-width:0;font-size:8.5px}
+  .heatmap-week .heatmap-cell{width:100%;height:auto;aspect-ratio:1;border-radius:2px}
+  .topbar{margin-bottom:16px}
+  .topbar h1{font-size:22px}
 }
 </style>
 </head>
@@ -498,7 +526,7 @@ function formatTime12(t){
 // offline and quietly syncs when the internet comes back. Changes are sent as
 // small per-habit updates, so edits made on the phone and on the website merge
 // instead of overwriting each other.
-const APP_VERSION='2.0';
+const APP_VERSION='2.1';
 let FB={auth:null,db:null,user:null,ref:null,unsub:null};
 let APP_STARTED=false;      // true once habits are loaded and the main screen is showing
 let FIRST_SNAPSHOT=true;    // the first answer from the cloud after signing in
@@ -1249,7 +1277,7 @@ function buildSidebarHTML(){
   ];
   const navHtml=navs.map(n=>`
     <button class="nav-item ${PAGE===n.id?'active':''}" onclick="setPage('${n.id}')">${n.icon}<span>${n.label}</span></button>
-  `).join('')+`<button class="nav-item" onclick="openAccountModal()" title="Account & sync">${SVG_USER}<span>Account</span></button>`;
+  `).join('')+`<button class="nav-item ${PAGE==='account'?'active':''}" onclick="setPage('account')" title="Account & sync">${SVG_USER}<span>Account</span></button>`;
 
   let habitListHtml='';
   if(DATA.habits.length===0){
@@ -1653,10 +1681,10 @@ function statsHTML(){
     const c=calcConsistency(h,30);
     return `<div class="lb-row">
       <span class="lb-rank">#${i+1}</span>
-      <span class="lb-name"><span class="dot" style="background:${h.color}"></span>${escapeHtml(h.emoji)} ${escapeHtml(h.name)}</span>
-      <span class="lb-streak" style="width:70px">🔥 ${streak}d</span>
-      <span class="lb-streak" style="width:70px;color:var(--text-dim)">best ${longest}d</span>
-      <span class="lb-streak" style="width:55px;color:var(--text-dim)">${c}%</span>
+      <span class="lb-name wrap"><span class="dot" style="background:${h.color}"></span><span>${escapeHtml(h.emoji)} ${escapeHtml(h.name)}</span></span>
+      <span class="lb-stat dim">best ${longest}d</span>
+      <span class="lb-stat dim" style="min-width:34px">${c}%</span>
+      <span class="lb-stat" style="min-width:44px">🔥 ${streak}d</span>
     </div>`;
   }).join('');
 
@@ -1678,6 +1706,7 @@ function renderAll(){
   else if(PAGE==='habits')main.innerHTML=habitsHTML();
   else if(PAGE==='consistency')main.innerHTML=consistencyHTML();
   else if(PAGE==='stats')main.innerHTML=statsHTML();
+  else if(PAGE==='account')main.innerHTML=accountHTML();
   syncNativeReminders();
 }
 
@@ -1809,28 +1838,23 @@ async function forgotPassword(){
 }
 
 /* ---------------- ACCOUNT ---------------- */
-function openAccountModal(){
-  if(!FB.user)return;
+function openAccountModal(){setPage('account');}
+function accountHTML(){
+  if(!FB.user)return '';
   let appVer='';
   try{if(window.StreaklyAndroid&&StreaklyAndroid.appVersion)appVer=StreaklyAndroid.appVersion();}catch(e){}
-  document.getElementById('modal-root').innerHTML=`
-  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal">
-      <div class="modal-head">
-        <h3>Account &amp; sync</h3>
-        <button class="modal-close" onclick="closeModal()">${SVG_X}</button>
-      </div>
-      <div class="acct-row"><span>Signed in as</span><b>${escapeHtml(FB.user.email||'')}</b></div>
-      <div class="acct-row"><span>Sync</span><b id="acctSync">${syncPillText()}</b></div>
-      <div class="acct-row"><span>Streakly version</span><b>${APP_VERSION}${appVer?` · app ${escapeHtml(appVer)}`:''}</b></div>
-      <p class="card-sub" style="margin:14px 0">Your habits are saved to this account and sync between the website and the app. Without internet, changes are kept on the device and sync automatically later.</p>
-      <div class="modal-actions" style="margin-bottom:10px">
-        <button class="btn secondary" onclick="exportData()">${SVG_DOWNLOAD} Export</button>
-        <button class="btn secondary" onclick="closeModal();triggerImport()">${SVG_UPLOAD} Import</button>
-      </div>
-      <div class="modal-actions">
-        <button class="btn danger" onclick="doSignOut()">Sign out</button>
-      </div>
+  return topbarHTML('Account &amp; sync','Your login, backups and sync status')+`
+  <div class="card" style="max-width:560px">
+    <div class="acct-row"><span>Signed in as</span><b>${escapeHtml(FB.user.email||'')}</b></div>
+    <div class="acct-row"><span>Sync</span><b id="acctSync">${syncPillText()}</b></div>
+    <div class="acct-row" style="border-bottom:none"><span>Streakly version</span><b>${APP_VERSION}${appVer?` · app ${escapeHtml(appVer)}`:''}</b></div>
+    <p class="card-sub" style="margin:10px 0 16px">Your habits are saved to this account and sync between the website and the app. Without internet, changes are kept on the device and sync automatically later.</p>
+    <div class="modal-actions" style="margin-bottom:10px">
+      <button class="btn secondary" onclick="exportData()">${SVG_DOWNLOAD} Export</button>
+      <button class="btn secondary" onclick="triggerImport()">${SVG_UPLOAD} Import</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn danger" onclick="doSignOut()">Sign out</button>
     </div>
   </div>`;
 }
