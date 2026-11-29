@@ -1,0 +1,219 @@
+package com.bhargava.streakly;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Streakly app = a window that shows the Streakly website.
+ * Because the app loads the website, every website update reaches the app
+ * automatically — no new APK needed.
+ */
+public class MainActivity extends Activity {
+
+    static volatile boolean inForeground = false;
+
+    private static final int FILE_REQUEST = 1001;
+    private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private String siteUrl;
+    private String siteHost;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        siteUrl = getString(R.string.site_url);
+        siteHost = Uri.parse(siteUrl).getHost();
+
+        ReminderReceiver.createChannel(this);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0a0a0f"));
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " StreaklyAndroid");
+
+        web.addJavascriptInterface(new Bridge(), "StreaklyAndroid");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                String host = u.getHost();
+                if (host != null && host.equals(siteHost)) return false; // stay inside the app
+                if ("file".equals(u.getScheme())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                return true; // other links open in the normal browser
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    view.loadUrl("file:///android_asset/offline.html");
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Choose your Streakly backup (.json)"), FILE_REQUEST);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        if (savedInstanceState != null) {
+            web.restoreState(savedInstanceState);
+        } else {
+            web.loadUrl(siteUrl);
+        }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+        }
+
+        ReminderScheduler.scheduleAll(this);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_REQUEST) {
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                fileCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onBackPressed() {
+        // First close any open pop-up inside Streakly; otherwise leave the app.
+        web.evaluateJavascript(
+                "(function(){var m=document.getElementById('modal-root');" +
+                "if(m&&m.innerHTML.trim()&&typeof closeModal==='function'){closeModal();return 'closed';}return 'none';})()",
+                value -> {
+                    if (value != null && value.contains("closed")) return;
+                    if (web.canGoBack()) web.goBack();
+                    else MainActivity.super.onBackPressed();
+                });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        inForeground = true;
+        web.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        inForeground = false;
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        web.saveState(outState);
+    }
+
+    /** Functions the website can call when it is running inside this app. */
+    private class Bridge {
+
+        @JavascriptInterface
+        public void saveFile(String fileName, String content) {
+            boolean ok = false;
+            String where = "";
+            try {
+                byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Streakly");
+                    ContentResolver r = getContentResolver();
+                    Uri uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri != null) {
+                        try (OutputStream os = r.openOutputStream(uri)) {
+                            if (os != null) { os.write(bytes); ok = true; }
+                        }
+                    }
+                    where = "Downloads/Streakly/" + fileName;
+                } else {
+                    File dir = getExternalFilesDir(null);
+                    File f = new File(dir, fileName);
+                    try (FileOutputStream os = new FileOutputStream(f)) { os.write(bytes); ok = true; }
+                    where = f.getAbsolutePath();
+                }
+            } catch (Exception e) {
+                ok = false;
+            }
+            final String msg = ok ? "Backup saved: " + where : "Couldn't save the backup file";
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void setReminders(String json) {
+            ReminderScheduler.save(MainActivity.this, json);
+            ReminderScheduler.scheduleAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void reload() {
+            runOnUiThread(() -> web.loadUrl(siteUrl));
+        }
+
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+    }
+}

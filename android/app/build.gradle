@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Each GitHub build gets a bigger number automatically.
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'com.bhargava.streakly'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.bhargava.streakly"
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "2.0." + buildNumber
+    }
+
+    // The same key signs every build, so a newer APK can install over an older one.
+    signingConfigs {
+        release {
+            storeFile file("streakly.keystore")
+            storePassword "streakly2026"
+            keyAlias "streakly"
+            keyPassword "streakly2026"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

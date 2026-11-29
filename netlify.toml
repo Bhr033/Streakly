@@ -1,0 +1,22 @@
+# Tells Netlify: the website lives in the "web" folder. No build step needed.
+[build]
+  publish = "web"
+  command = ""
+
+# Always check for the newest version of these files (so updates reach phones fast)
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/firebase-config.js"
+  [headers.values]
+    Cache-Control = "no-cache"
