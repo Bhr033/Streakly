@@ -526,7 +526,7 @@ function formatTime12(t){
 // offline and quietly syncs when the internet comes back. Changes are sent as
 // small per-habit updates, so edits made on the phone and on the website merge
 // instead of overwriting each other.
-const APP_VERSION='2.1';
+const APP_VERSION='2.2';
 let FB={auth:null,db:null,user:null,ref:null,unsub:null};
 let APP_STARTED=false;      // true once habits are loaded and the main screen is showing
 let FIRST_SNAPSHOT=true;    // the first answer from the cloud after signing in
@@ -1106,8 +1106,12 @@ function checkDayRollover(){
     renderAll();
   }
 }
+function hasNativeAlarm(){
+  try{return !!(window.StreaklyAndroid&&StreaklyAndroid.hasNativeAlarm&&StreaklyAndroid.hasNativeAlarm());}catch(e){return false;}
+}
 function checkReminders(){
   checkDayRollover();
+  if(hasNativeAlarm())return; // the phone rings a real alarm instead
   const now=nowIST();
   const nowHM=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const tStr=todayStr();
@@ -1853,6 +1857,10 @@ function accountHTML(){
       <button class="btn secondary" onclick="exportData()">${SVG_DOWNLOAD} Export</button>
       <button class="btn secondary" onclick="triggerImport()">${SVG_UPLOAD} Import</button>
     </div>
+    ${(window.StreaklyAndroid&&StreaklyAndroid.testAlarm)?`
+    <div class="modal-actions" style="margin-bottom:10px">
+      <button class="btn secondary" onclick="StreaklyAndroid.testAlarm()">⏰ Test alarm</button>
+    </div>`:''}
     <div class="modal-actions">
       <button class="btn danger" onclick="doSignOut()">Sign out</button>
     </div>

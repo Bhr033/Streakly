@@ -109,6 +109,26 @@ public class ReminderScheduler {
         return -1;
     }
 
+    /** Ring this habit again in a few minutes (Snooze button). */
+    static void scheduleSnooze(Context c, String id, String title, int minutes) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null || id == null) return;
+        long when = System.currentTimeMillis() + minutes * 60_000L;
+        Intent i = new Intent(c, ReminderReceiver.class);
+        i.setAction("com.bhargava.streakly.SNOOZE." + id.hashCode());
+        i.putExtra("id", id);
+        i.putExtra("title", title);
+        PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode() ^ 0x5A5A5A, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
+            }
+        } catch (Exception ignored) {}
+    }
+
     /** True if the website told us this habit is already done today. */
     static boolean isDoneToday(Context c, String id) {
         String today = ZonedDateTime.now(IST).toLocalDate().toString();

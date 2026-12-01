@@ -32,9 +32,14 @@ public class ReminderReceiver extends BroadcastReceiver {
         String id = intent.getStringExtra("id");
         String title = intent.getStringExtra("title");
         try {
-            // Skip if already done today, or if the app is open (it shows its own alarm then).
-            if (id != null && !ReminderScheduler.isDoneToday(c, id) && !MainActivity.inForeground) {
-                show(c, id, title == null ? "Habit" : title);
+            // Ring like a clock alarm, unless the habit is already done today.
+            if (id != null && !ReminderScheduler.isDoneToday(c, id)) {
+                String t = title == null ? "Habit" : title;
+                try {
+                    AlarmService.start(c, id, t);
+                } catch (Exception e) {
+                    show(c, id, t); // the phone blocked the alarm — fall back to a normal notification
+                }
             }
         } finally {
             ReminderScheduler.scheduleAll(c); // set up the next one

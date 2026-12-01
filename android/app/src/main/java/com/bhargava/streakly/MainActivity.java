@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
         siteHost = Uri.parse(siteUrl).getHost();
 
         ReminderReceiver.createChannel(this);
+        AlarmService.createChannel(this);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0a0a0f"));
@@ -114,6 +115,23 @@ public class MainActivity extends Activity {
         }
 
         ReminderScheduler.scheduleAll(this);
+        askFullScreenPermissionOnce();
+    }
+
+    /** Android 14+: the alarm screen needs "full screen notifications" allowed. Ask once. */
+    private void askFullScreenPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 34) return;
+        try {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            if (nm == null || nm.canUseFullScreenIntent()) return;
+            android.content.SharedPreferences p = getSharedPreferences("streakly_app", MODE_PRIVATE);
+            if (p.getBoolean("asked_fullscreen", false)) return;
+            p.edit().putBoolean("asked_fullscreen", true).apply();
+            Toast.makeText(this, "Turn ON this switch so habit alarms can show full screen", Toast.LENGTH_LONG).show();
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -200,6 +218,22 @@ public class MainActivity extends Activity {
         public void setReminders(String json) {
             ReminderScheduler.save(MainActivity.this, json);
             ReminderScheduler.scheduleAll(MainActivity.this);
+        }
+
+        /** Tells the website that the phone rings the alarms, so it doesn't show its own pop-up too. */
+        @JavascriptInterface
+        public boolean hasNativeAlarm() {
+            return true;
+        }
+
+        /** "Test alarm" button on the Account page. */
+        @JavascriptInterface
+        public void testAlarm() {
+            try {
+                AlarmService.start(MainActivity.this, "test", "🔥 Test alarm");
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Couldn't start the alarm", Toast.LENGTH_LONG).show());
+            }
         }
 
         @JavascriptInterface
