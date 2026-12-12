@@ -169,6 +169,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         inForeground = false;
+        SoundPlayer.stopPreview();
         web.onPause();
         super.onPause();
     }
@@ -230,10 +231,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void testAlarm() {
             try {
-                AlarmService.start(MainActivity.this, "test", "🔥 Test alarm");
+                AlarmService.start(MainActivity.this, "test", "🔥 Test alarm", "default");
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Couldn't start the alarm", Toast.LENGTH_LONG).show());
             }
+        }
+
+        /** Plays a few seconds of an alarm sound (used by the sound picker). */
+        @JavascriptInterface
+        public void previewSound(String key) {
+            SoundPlayer.preview(MainActivity.this, key);
+        }
+
+        @JavascriptInterface
+        public void stopPreview() {
+            SoundPlayer.stopPreview();
         }
 
         @JavascriptInterface

@@ -48,7 +48,7 @@ public class ReminderScheduler {
         Set<String> old = prefs(c).getStringSet(KEY_CODES, new HashSet<>());
         for (String code : old) {
             try {
-                am.cancel(pending(c, Integer.parseInt(code), null, null));
+                am.cancel(pending(c, Integer.parseInt(code), null, null, null));
             } catch (Exception ignored) {}
         }
 
@@ -62,7 +62,7 @@ public class ReminderScheduler {
                 if (when <= 0) continue;
                 String id = o.getString("id");
                 int code = id.hashCode();
-                PendingIntent pi = pending(c, code, id, o.optString("title", "Habit"));
+                PendingIntent pi = pending(c, code, id, o.optString("title", "Habit"), o.optString("sound", "default"));
                 if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
                 } else {
@@ -74,11 +74,12 @@ public class ReminderScheduler {
         prefs(c).edit().putStringSet(KEY_CODES, codes).apply();
     }
 
-    static PendingIntent pending(Context c, int code, String id, String title) {
+    static PendingIntent pending(Context c, int code, String id, String title, String sound) {
         Intent i = new Intent(c, ReminderReceiver.class);
         i.setAction("com.bhargava.streakly.REMINDER." + code);
         if (id != null) i.putExtra("id", id);
         if (title != null) i.putExtra("title", title);
+        if (sound != null) i.putExtra("sound", sound);
         return PendingIntent.getBroadcast(c, code, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -110,7 +111,7 @@ public class ReminderScheduler {
     }
 
     /** Ring this habit again in a few minutes (Snooze button). */
-    static void scheduleSnooze(Context c, String id, String title, int minutes) {
+    static void scheduleSnooze(Context c, String id, String title, String sound, int minutes) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null || id == null) return;
         long when = System.currentTimeMillis() + minutes * 60_000L;
@@ -118,6 +119,7 @@ public class ReminderScheduler {
         i.setAction("com.bhargava.streakly.SNOOZE." + id.hashCode());
         i.putExtra("id", id);
         i.putExtra("title", title);
+        i.putExtra("sound", sound == null ? "default" : sound);
         PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode() ^ 0x5A5A5A, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {

@@ -378,7 +378,7 @@ let DELETE_CONFIRM_ID=null;
 let LOG_DATE=null; // set on init to today's date string
 let LAST_KNOWN_DATE=null; // today's date (IST) as of the last check, used to detect midnight rollover
 let NOTIFIED_TODAY={}; // habitId -> date string already reminded today (in-memory)
-let MODAL_FORM={emoji:'🎯',color:COLORS[1],freq:'daily',days:[1,2,3,4,5],measureType:'simple',target:5,reminderOn:false,reminderTime:'09:00'};
+let MODAL_FORM={emoji:'🎯',color:COLORS[1],freq:'daily',days:[1,2,3,4,5],measureType:'simple',target:5,reminderOn:false,reminderTime:'09:00',reminderSound:'default'};
 
 /* ---------------- DATE HELPERS ---------------- */
 function pad(n){return n<10?'0'+n:''+n;}
@@ -526,7 +526,7 @@ function formatTime12(t){
 // offline and quietly syncs when the internet comes back. Changes are sent as
 // small per-habit updates, so edits made on the phone and on the website merge
 // instead of overwriting each other.
-const APP_VERSION='2.2';
+const APP_VERSION='2.3';
 let FB={auth:null,db:null,user:null,ref:null,unsub:null};
 let APP_STARTED=false;      // true once habits are loaded and the main screen is showing
 let FIRST_SNAPSHOT=true;    // the first answer from the cloud after signing in
@@ -745,6 +745,7 @@ function syncNativeReminders(){
         id:h.id,
         title:(h.emoji||'')+' '+h.name,
         time:h.reminder.time,
+        sound:h.reminder.sound||'default',
         days:h.freq==='daily'?[0,1,2,3,4,5,6]:(Array.isArray(h.days)?h.days:[]),
         startDate:h.createdAt||'',
         doneDate:isDoneOnDate(h,t)?t:''
@@ -899,14 +900,15 @@ function openHabitModal(editId){
     measureType:(editing&&editing.target&&editing.target>1)?'count':'simple',
     target:(editing&&editing.target&&editing.target>1)?editing.target:5,
     reminderOn:!!(editing&&editing.reminder&&editing.reminder.enabled),
-    reminderTime:(editing&&editing.reminder&&editing.reminder.time)?editing.reminder.time:'09:00'
+    reminderTime:(editing&&editing.reminder&&editing.reminder.time)?editing.reminder.time:'09:00',
+    reminderSound:(editing&&editing.reminder&&editing.reminder.sound)?editing.reminder.sound:'default'
   };
   const root=document.getElementById('modal-root');
   root.innerHTML=buildModalHTML(editing);
   document.getElementById('habitNameInput').value=editing?editing.name:'';
   document.getElementById('habitNameInput').focus();
 }
-function closeModal(){document.getElementById('modal-root').innerHTML='';}
+function closeModal(){stopSoundPreview();document.getElementById('modal-root').innerHTML='';}
 function pickEmoji(el,emoji){
   document.querySelectorAll('.emoji-opt').forEach(e=>e.classList.remove('selected'));
   el.classList.add('selected');
@@ -936,7 +938,10 @@ function pickReminder(on){
   MODAL_FORM.reminderOn=on;
   document.querySelectorAll('#reminderToggle button').forEach(b=>b.classList.toggle('active',(b.dataset.type==='on')===on));
   document.getElementById('reminderTimeRow').style.display=on?'flex':'none';
+  document.getElementById('reminderSoundRow').style.display=on?'flex':'none';
+  if(!on)stopSoundPreview();
 }
+function pickSound(k){MODAL_FORM.reminderSound=k;previewSound(k);}
 function submitHabitForm(editId){
   const name=document.getElementById('habitNameInput').value.trim();
   const errEl=document.getElementById('nameError');
@@ -954,7 +959,7 @@ function submitHabitForm(editId){
   if(MODAL_FORM.reminderOn){
     const timeVal=document.getElementById('reminderTimeInput').value;
     if(timeVal){
-      reminder={enabled:true,time:timeVal};
+      reminder={enabled:true,time:timeVal,sound:MODAL_FORM.reminderSound||'default'};
       if(typeof Notification!=='undefined'&&Notification.permission==='default'){
         Notification.requestPermission().then(()=>renderAll());
       }
@@ -1037,7 +1042,10 @@ function buildModalHTML(editing){
         <div class="reminder-row" id="reminderTimeRow" style="display:${MODAL_FORM.reminderOn?'flex':'none'}">
           <input type="time" class="dd" id="reminderTimeInput" value="${MODAL_FORM.reminderTime}">
           <span>on scheduled days</span>
-          <button type="button" class="icon-btn" onclick="playChime()" title="Preview reminder sound">🔔</button>
+        </div>
+        <div class="reminder-row" id="reminderSoundRow" style="display:${MODAL_FORM.reminderOn?'flex':'none'}">
+          <select class="dd" id="reminderSoundSelect" style="flex:1;min-width:0" onchange="pickSound(this.value)">${soundOptionsHTML(MODAL_FORM.reminderSound)}</select>
+          <button type="button" class="icon-btn" onclick="previewSound(document.getElementById('reminderSoundSelect').value)" title="Play this sound">🔔</button>
         </div>
       </div>
       <div class="modal-actions">
@@ -1049,6 +1057,38 @@ function buildModalHTML(editing){
 }
 
 /* ---------------- REMINDERS & SOUND ---------------- */
+// Alarm sounds you can pick for a reminder. The same files are inside the Android app.
+const ALARM_SOUNDS=[
+  {k:'classic',label:'Classic beeps'},
+  {k:'digital',label:'Digital alarm'},
+  {k:'bell',label:'Bell'},
+  {k:'chime',label:'Soft chime'},
+  {k:'melody',label:'Morning melody'},
+  {k:'siren',label:'Siren'},
+  {k:'gentle',label:'Gentle rise'}
+];
+function inApp(){return !!(window.StreaklyAndroid&&StreaklyAndroid.previewSound);}
+function soundOptionsHTML(sel){
+  const first=inApp()?[{k:'default',label:'Phone alarm tone (default)'},{k:'ringtone',label:'Phone ringtone'}]:[{k:'default',label:'Default chime'}];
+  return first.concat(ALARM_SOUNDS).map(o=>`<option value="${o.k}"${o.k===sel?' selected':''}>${o.label}</option>`).join('');
+}
+let PREVIEW_AUDIO=null,PREVIEW_TIMER=null;
+function stopSoundPreview(){
+  if(PREVIEW_TIMER){clearTimeout(PREVIEW_TIMER);PREVIEW_TIMER=null;}
+  if(PREVIEW_AUDIO){try{PREVIEW_AUDIO.pause();}catch(e){}PREVIEW_AUDIO=null;}
+  try{if(inApp())StreaklyAndroid.stopPreview();}catch(e){}
+}
+function previewSound(k){
+  stopSoundPreview();
+  if(inApp()){try{StreaklyAndroid.previewSound(k);}catch(e){}return;}
+  if(!ALARM_SOUNDS.some(o=>o.k===k)){playChime();return;}
+  try{
+    const a=new Audio('sounds/'+k+'.wav');
+    a.loop=true;a.play().catch(()=>{});
+    PREVIEW_AUDIO=a;
+    PREVIEW_TIMER=setTimeout(stopSoundPreview,5000);
+  }catch(e){}
+}
 // A short, pleasant 3-note chime, synthesized in-browser (no audio file needed).
 function playChime(){
   try{
@@ -1136,7 +1176,7 @@ function fireReminder(habit){
 function showAlarmDialog(habit){
   ALARM_HABIT_ID=habit.id;
   document.getElementById('alarm-root').innerHTML=buildAlarmHTML(habit);
-  startAlarmSound();
+  startAlarmSound(habit);
 }
 function buildAlarmHTML(habit){
   const target=habit.target&&habit.target>1?habit.target:null;
@@ -1153,13 +1193,25 @@ function buildAlarmHTML(habit){
     </div>
   </div>`;
 }
-function startAlarmSound(){
+let ALARM_AUDIO=null;
+function startAlarmSound(habit){
   stopAlarmSound();
+  const k=habit&&habit.reminder&&habit.reminder.sound;
+  if(k&&ALARM_SOUNDS.some(o=>o.k===k)){
+    try{
+      const a=new Audio('sounds/'+k+'.wav');
+      a.loop=true;
+      a.play().catch(()=>{});
+      ALARM_AUDIO=a;
+      return;
+    }catch(e){}
+  }
   playChime();
   ALARM_TIMER=setInterval(playChime,2200);
 }
 function stopAlarmSound(){
   if(ALARM_TIMER){clearInterval(ALARM_TIMER);ALARM_TIMER=null;}
+  if(ALARM_AUDIO){try{ALARM_AUDIO.pause();}catch(e){}ALARM_AUDIO=null;}
 }
 function dismissAlarm(){
   stopAlarmSound();

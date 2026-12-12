@@ -44,12 +44,14 @@ public class AlarmService extends Service {
     private final Runnable autoStop = this::stopAlarm;
     private String curId = "";
     private String curTitle = "Habit";
+    private String curSound = "default";
 
-    static void start(Context c, String id, String title) {
+    static void start(Context c, String id, String title, String sound) {
         Intent i = new Intent(c, AlarmService.class);
         i.setAction(ACTION_START);
         i.putExtra("id", id);
         i.putExtra("title", title);
+        i.putExtra("sound", sound == null ? "default" : sound);
         c.startForegroundService(i);
     }
 
@@ -72,7 +74,7 @@ public class AlarmService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_SNOOZE.equals(action)) {
-            ReminderScheduler.scheduleSnooze(this, curId, curTitle, SNOOZE_MINUTES);
+            ReminderScheduler.scheduleSnooze(this, curId, curTitle, curSound, SNOOZE_MINUTES);
             stopAlarm();
             return START_NOT_STICKY;
         }
@@ -81,6 +83,8 @@ public class AlarmService extends Service {
         String title = intent == null ? null : intent.getStringExtra("title");
         curId = id == null ? "" : id;
         curTitle = title == null ? "Habit" : title;
+        String snd = intent == null ? null : intent.getStringExtra("sound");
+        curSound = snd == null ? "default" : snd;
 
         createChannel(this);
         Notification n = buildNotification();
@@ -146,10 +150,15 @@ public class AlarmService extends Service {
 
     private void startSound() {
         stopSound();
-        Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-        if (uri == null) return;
+        SoundPlayer.stopPreview();
+        Uri uri = SoundPlayer.uriFor(this, curSound);
+        if (!playUri(uri) && !"default".equals(curSound)) {
+            playUri(SoundPlayer.uriFor(this, "default")); // chosen sound failed — use the phone's alarm tone
+        }
+    }
+
+    private boolean playUri(Uri uri) {
+        if (uri == null) return false;
         try {
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -161,8 +170,10 @@ public class AlarmService extends Service {
             mp.prepare();
             mp.start();
             player = mp;
+            return true;
         } catch (Exception e) {
             player = null;
+            return false;
         }
     }
 

@@ -31,12 +31,13 @@ public class ReminderReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         String id = intent.getStringExtra("id");
         String title = intent.getStringExtra("title");
+        String sound = intent.getStringExtra("sound");
         try {
             // Ring like a clock alarm, unless the habit is already done today.
             if (id != null && !ReminderScheduler.isDoneToday(c, id)) {
                 String t = title == null ? "Habit" : title;
                 try {
-                    AlarmService.start(c, id, t);
+                    AlarmService.start(c, id, t, sound);
                 } catch (Exception e) {
                     show(c, id, t); // the phone blocked the alarm — fall back to a normal notification
                 }
