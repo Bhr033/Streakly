@@ -526,7 +526,7 @@ function formatTime12(t){
 // offline and quietly syncs when the internet comes back. Changes are sent as
 // small per-habit updates, so edits made on the phone and on the website merge
 // instead of overwriting each other.
-const APP_VERSION='2.3';
+const APP_VERSION='2.4';
 let FB={auth:null,db:null,user:null,ref:null,unsub:null};
 let APP_STARTED=false;      // true once habits are loaded and the main screen is showing
 let FIRST_SNAPSHOT=true;    // the first answer from the cloud after signing in
@@ -1912,6 +1912,7 @@ function accountHTML(){
     ${(window.StreaklyAndroid&&StreaklyAndroid.testAlarm)?`
     <div class="modal-actions" style="margin-bottom:10px">
       <button class="btn secondary" onclick="StreaklyAndroid.testAlarm()">⏰ Test alarm</button>
+      ${StreaklyAndroid.checkForUpdate?`<button class="btn secondary" onclick="StreaklyAndroid.checkForUpdate()">⬇ Check for updates</button>`:''}
     </div>`:''}
     <div class="modal-actions">
       <button class="btn danger" onclick="doSignOut()">Sign out</button>

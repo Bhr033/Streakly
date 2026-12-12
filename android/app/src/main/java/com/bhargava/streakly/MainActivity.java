@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
 
         ReminderScheduler.scheduleAll(this);
         askFullScreenPermissionOnce();
+        Updater.check(this, siteUrl, false); // offers an update if a newer app is available
     }
 
     /** Android 14+: the alarm screen needs "full screen notifications" allowed. Ask once. */
@@ -246,6 +247,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopPreview() {
             SoundPlayer.stopPreview();
+        }
+
+        /** "Check for updates" button on the Account page. */
+        @JavascriptInterface
+        public void checkForUpdate() {
+            Updater.check(MainActivity.this, siteUrl, true);
         }
 
         @JavascriptInterface
