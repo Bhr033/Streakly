@@ -165,6 +165,8 @@ public class MainActivity extends Activity {
         super.onResume();
         inForeground = true;
         web.onResume();
+        // Pick up anything tapped on the home-screen widget while the app was closed.
+        web.evaluateJavascript("if(typeof syncNativeWidgets==='function')syncNativeWidgets();", null);
     }
 
     @Override
@@ -220,6 +222,19 @@ public class MainActivity extends Activity {
         public void setReminders(String json) {
             ReminderScheduler.save(MainActivity.this, json);
             ReminderScheduler.scheduleAll(MainActivity.this);
+        }
+
+        /** The website sends today's habits here so the home-screen widgets can show them. */
+        @JavascriptInterface
+        public void setWidgetData(String json) {
+            WidgetStore.saveData(MainActivity.this, json);
+            WidgetStore.refreshAll(MainActivity.this);
+        }
+
+        /** The website collects "Done" taps made on the widget (JSON array) and saves them to the cloud. */
+        @JavascriptInterface
+        public String takeWidgetActions() {
+            return WidgetStore.takePending(MainActivity.this);
         }
 
         /** Tells the website that the phone rings the alarms, so it doesn't show its own pop-up too. */

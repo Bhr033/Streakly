@@ -757,6 +757,45 @@ function syncNativeReminders(){
   }catch(e){}
 }
 
+/* ----- home-screen widgets (only used inside the Android app) ----- */
+// Sends the habits to the phone so the widgets can draw them, and collects any
+// "Done" taps made on the widget while the app was closed.
+let LAST_NATIVE_WIDGET='';
+function syncNativeWidgets(){
+  try{
+    if(!window.StreaklyAndroid||!StreaklyAndroid.setWidgetData||!APP_STARTED)return;
+    // 1) apply taps made on the widget (each one is {id,date,count}; the last one wins)
+    if(StreaklyAndroid.takeWidgetActions){
+      let acts=[];
+      try{acts=JSON.parse(StreaklyAndroid.takeWidgetActions()||'[]');}catch(e){}
+      if(acts.length){
+        LAST_NATIVE_WIDGET='';
+        let changed=false;
+        acts.forEach(a=>{
+          const h=DATA.habits.find(x=>x.id===a.id);
+          if(!h||!a.date)return;
+          const d=parseDate(a.date);
+          if(d>startOfToday()||!isActiveOn(h,d)||!isScheduled(h,d))return;
+          setCount(a.id,a.date,Math.max(0,a.count|0));
+          changed=true;
+        });
+        if(changed){persist();renderAll();return;} // renderAll sends the fresh data below
+      }
+    }
+    // 2) send today's picture to the phone
+    const habits=DATA.habits.map(h=>({
+      id:h.id,name:h.name,emoji:h.emoji||'',color:h.color||'',freq:h.freq,
+      days:Array.isArray(h.days)?h.days:null,createdAt:h.createdAt,target:habitTarget(h)
+    }));
+    const logs={};
+    DATA.habits.forEach(h=>{const m=DATA.logs[h.id];if(m&&Object.keys(m).length)logs[h.id]=m;});
+    const j=JSON.stringify({habits,logs});
+    if(j===LAST_NATIVE_WIDGET)return;
+    LAST_NATIVE_WIDGET=j;
+    StreaklyAndroid.setWidgetData(j);
+  }catch(e){}
+}
+
 function mutate(fn){fn();renderAll();persist();}
 
 /* ---------------- EXPORT / IMPORT ---------------- */
@@ -1763,6 +1802,7 @@ function renderAll(){
   else if(PAGE==='consistency')main.innerHTML=consistencyHTML();
   else if(PAGE==='stats')main.innerHTML=statsHTML();
   else if(PAGE==='account')main.innerHTML=accountHTML();
+  syncNativeWidgets();
   syncNativeReminders();
 }
 
@@ -1962,6 +2002,8 @@ function endSession(){
   dismissAlarm();
   LAST_NATIVE_REM='';
   try{if(window.StreaklyAndroid&&StreaklyAndroid.setReminders)StreaklyAndroid.setReminders('[]');}catch(e){}
+  LAST_NATIVE_WIDGET='';
+  try{if(window.StreaklyAndroid&&StreaklyAndroid.setWidgetData)StreaklyAndroid.setWidgetData('');}catch(e){}
   showAuthScreen();
 }
 

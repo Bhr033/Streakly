@@ -9,5 +9,6 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         ReminderScheduler.scheduleAll(c);
+        WidgetStore.refreshAll(c); // redraw widgets + re-arm the midnight refresh
     }
 }
