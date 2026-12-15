@@ -4,7 +4,7 @@
     <!-- The website the app shows. Change this only if your website address changes. -->
     <string name="site_url" translatable="false">https://streaklyv2.netlify.app/</string>
     <string name="widget_habits_name">Streakly · Habits</string>
-    <string name="widget_habits_desc">Today's habits with a Done button. Scroll to see them all.</string>
+    <string name="widget_habits_desc">Today\'s habits with a Done button. Scroll to see them all.</string>
     <string name="widget_streak_name">Streakly · Streak</string>
     <string name="widget_streak_desc">Your daily streak and the last 7 days.</string>
 </resources>
