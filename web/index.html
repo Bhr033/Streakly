@@ -948,6 +948,13 @@ function openHabitModal(editId){
   document.getElementById('habitNameInput').focus();
 }
 function closeModal(){stopSoundPreview();document.getElementById('modal-root').innerHTML='';}
+/* Android back button: close pop-up -> go to Dashboard -> (already there) leave app to the phone's home screen */
+function handleAndroidBack(){
+  var m=document.getElementById('modal-root');
+  if(m&&m.innerHTML.trim()){closeModal();return 'closed';}
+  if(PAGE!=='dashboard'){setPage('dashboard');window.scrollTo(0,0);return 'dashboard';}
+  return 'exit';
+}
 function pickEmoji(el,emoji){
   document.querySelectorAll('.emoji-opt').forEach(e=>e.classList.remove('selected'));
   el.classList.add('selected');

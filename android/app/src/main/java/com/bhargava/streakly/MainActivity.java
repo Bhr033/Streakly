@@ -149,14 +149,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // First close any open pop-up inside Streakly; otherwise leave the app.
+        // 1) close an open pop-up, 2) from any other page go to the Dashboard,
+        // 3) already on the Dashboard -> send the app to the phone's home screen.
         web.evaluateJavascript(
-                "(function(){var m=document.getElementById('modal-root');" +
-                "if(m&&m.innerHTML.trim()&&typeof closeModal==='function'){closeModal();return 'closed';}return 'none';})()",
+                "(typeof handleAndroidBack==='function')?handleAndroidBack():'exit'",
                 value -> {
-                    if (value != null && value.contains("closed")) return;
-                    if (web.canGoBack()) web.goBack();
-                    else MainActivity.super.onBackPressed();
+                    if (value != null && (value.contains("closed") || value.contains("dashboard"))) return;
+                    moveTaskToBack(true);
                 });
     }
 
