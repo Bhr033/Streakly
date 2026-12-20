@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Streakly</string>
     <!-- The website the app shows. Change this only if your website address changes. -->
-    <string name="site_url" translatable="false">https://streaklyv2.netlify.app/</string>
+    <string name="site_url" translatable="false">https://bhr033.github.io/Streakly/</string>
     <string name="widget_habits_name">Streakly · Habits</string>
     <string name="widget_habits_desc">Today\'s habits with a Done button. Scroll to see them all.</string>
     <string name="widget_streak_name">Streakly · Streak</string>

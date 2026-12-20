@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
         ReminderScheduler.scheduleAll(this);
         NagReceiver.ensureScheduled(this); // 1.5-hour nudges for habits not done yet
         askFullScreenPermissionOnce();
-        Updater.check(this, siteUrl, false); // offers an update if a newer app is available
+        Updater.check(this, false); // offers an update if a newer app is available
     }
 
     /** Android 14+: the alarm screen needs "full screen notifications" allowed. Ask once. */
@@ -253,6 +253,24 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** "Test check notification" button on the Account page. */
+        @JavascriptInterface
+        public void testNudge() {
+            try {
+                android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+                if (nm != null && !nm.areNotificationsEnabled()) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "Notifications are turned off for Streakly. Turn them on in phone Settings.", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                NagReceiver.sendTest(MainActivity.this);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Test notification sent. Pull down your notification bar.", Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Couldn't send the test notification", Toast.LENGTH_LONG).show());
+            }
+        }
+
         /** Plays a few seconds of an alarm sound (used by the sound picker). */
         @JavascriptInterface
         public void previewSound(String key) {
@@ -267,7 +285,7 @@ public class MainActivity extends Activity {
         /** "Check for updates" button on the Account page. */
         @JavascriptInterface
         public void checkForUpdate() {
-            Updater.check(MainActivity.this, siteUrl, true);
+            Updater.check(MainActivity.this, true);
         }
 
         @JavascriptInterface

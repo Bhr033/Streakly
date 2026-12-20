@@ -1959,8 +1959,11 @@ function accountHTML(){
     ${(window.StreaklyAndroid&&StreaklyAndroid.testAlarm)?`
     <div class="modal-actions" style="margin-bottom:10px">
       <button class="btn secondary" onclick="StreaklyAndroid.testAlarm()">⏰ Test alarm</button>
-      ${StreaklyAndroid.checkForUpdate?`<button class="btn secondary" onclick="StreaklyAndroid.checkForUpdate()">⬇ Check for updates</button>`:''}
-    </div>`:''}
+      ${StreaklyAndroid.testNudge?`<button class="btn secondary" onclick="StreaklyAndroid.testNudge()">🔔 Test check notification</button>`:''}
+    </div>
+    ${StreaklyAndroid.checkForUpdate?`<div class="modal-actions" style="margin-bottom:10px">
+      <button class="btn secondary" onclick="StreaklyAndroid.checkForUpdate()">⬇ Check for updates</button>
+    </div>`:''}`:''}
     <div class="modal-actions">
       <button class="btn danger" onclick="doSignOut()">Sign out</button>
     </div>

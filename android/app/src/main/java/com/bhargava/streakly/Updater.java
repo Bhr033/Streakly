@@ -29,11 +29,15 @@ public class Updater {
 
     private static volatile boolean busy = false;
 
+    /** Where the newest APK + latest.json live. Updated by the GitHub build itself, so it never goes stale
+     *  (independent of whichever host shows the website). */
+    private static final String UPDATE_BASE = "https://raw.githubusercontent.com/Bhr033/Streakly/main/web/";
+
     /** Check in the background. manual = true shows a message even when nothing is new. */
-    static void check(final Activity a, final String siteUrl, final boolean manual) {
+    static void check(final Activity a, final boolean manual) {
         new Thread(() -> {
             try {
-                URL base = new URL(siteUrl);
+                URL base = new URL(UPDATE_BASE);
                 URL meta = new URL(base, "app/latest.json?t=" + System.currentTimeMillis());
                 JSONObject j = new JSONObject(readText(meta));
                 long latest = j.optLong("versionCode", 0);

@@ -66,7 +66,7 @@ public class NagReceiver extends BroadcastReceiver {
         try {
             int hour = ZonedDateTime.now(WidgetLogic.IST).getHour();
             if (hour >= START_HOUR && hour < END_HOUR && !MainActivity.inForeground) {
-                notifyIfPending(c);
+                notifyIfPending(c, false);
             }
         } catch (Exception ignored) {
         } finally {
@@ -74,25 +74,36 @@ public class NagReceiver extends BroadcastReceiver {
         }
     }
 
-    private void notifyIfPending(Context c) {
+    /** "Test check notification" button: always shows one, using a real pending habit when there is one. */
+    static void sendTest(Context c) {
+        new NagReceiver().notifyIfPending(c, true);
+    }
+
+    private void notifyIfPending(Context c, boolean test) {
         WidgetStore.Snapshot snap = WidgetStore.load(c);
-        if (!snap.hasData) return; // not signed in yet
+        if (!snap.hasData && !test) return; // not signed in yet
         List<WidgetLogic.Habit> left = new ArrayList<>();
         for (WidgetLogic.Habit h : WidgetLogic.dueOn(snap.habits, WidgetLogic.today())) {
             if (!WidgetLogic.isDone(h, WidgetLogic.today())) left.add(h);
         }
-        if (left.isEmpty()) return;
+        if (left.isEmpty() && !test) return;
 
-        WidgetLogic.Habit first = left.get(0);
-        String name = (first.emoji.isEmpty() ? "" : first.emoji + " ") + first.name;
         String title;
         String text;
+        if (left.isEmpty()) {
+            title = "Test: habit check";
+            text = "This is how your 1.5-hour reminder looks. Right now every habit is done! 🔥";
+        } else {
+        WidgetLogic.Habit first = left.get(0);
+        String name = (first.emoji.isEmpty() ? "" : first.emoji + " ") + first.name;
         if (left.size() == 1) {
             title = "One habit left today";
             text = name + " is not done yet. Finish it to keep your streak! 🔥";
         } else {
             title = left.size() + " habits left today";
             text = name + " and " + (left.size() - 1) + " more are not done yet. 🔥";
+        }
+        if (test) title = "Test: " + title;
         }
 
         createChannel(c);
