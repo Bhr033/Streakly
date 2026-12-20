@@ -115,6 +115,7 @@ public class MainActivity extends Activity {
         }
 
         ReminderScheduler.scheduleAll(this);
+        NagReceiver.ensureScheduled(this); // 1.5-hour nudges for habits not done yet
         askFullScreenPermissionOnce();
         Updater.check(this, siteUrl, false); // offers an update if a newer app is available
     }

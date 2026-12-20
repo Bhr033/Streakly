@@ -9,6 +9,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         ReminderScheduler.scheduleAll(c);
+        NagReceiver.scheduleNext(c); // restart the 1.5-hour habit nudges
         WidgetStore.refreshAll(c); // redraw widgets + re-arm the midnight refresh
     }
 }
