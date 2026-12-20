@@ -3,6 +3,7 @@ package com.bhargava.streakly;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.Context;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import java.time.LocalDate;
@@ -21,6 +22,12 @@ public class StreakWidgetProvider extends AppWidgetProvider {
         WidgetStore.scheduleMidnightRefresh(c);
     }
 
+    /** Called while you drag the widget bigger or smaller. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle newOptions) {
+        update(c, m, id);
+    }
+
     @Override
     public void onEnabled(Context c) {
         WidgetStore.scheduleMidnightRefresh(c);
@@ -36,7 +43,14 @@ public class StreakWidgetProvider extends AppWidgetProvider {
         for (WidgetLogic.Habit h : due) if (WidgetLogic.isDone(h, today)) done++;
         int[] week = WidgetLogic.lastSevenDays(snap.habits, today);
 
-        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_streak);
+        // Small widget -> compact layout (no week dots); big enough -> full layout.
+        Bundle opt = m.getAppWidgetOptions(widgetId);
+        int wDp = opt == null ? 0 : opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int hDp = opt == null ? 0 : opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        boolean compact = (hDp > 0 && hDp < 100) || (wDp > 0 && wDp < 200);
+
+        RemoteViews rv = new RemoteViews(c.getPackageName(),
+                compact ? R.layout.widget_streak_compact : R.layout.widget_streak);
         rv.setTextViewText(R.id.s_number, snap.hasData ? String.valueOf(streak) : "–");
         rv.setTextViewText(R.id.s_label, "day streak");
 
@@ -48,7 +62,7 @@ public class StreakWidgetProvider extends AppWidgetProvider {
         rv.setTextViewText(R.id.s_today, status);
         rv.setTextColor(R.id.s_today, (snap.hasData && !due.isEmpty() && done == due.size()) ? 0xFF10B981 : 0xFF9A9AAE);
 
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 7 && !compact; i++) {
             LocalDate d = today.minusDays(6 - i);
             rv.setTextViewText(LETTERS[i], String.valueOf(DAY_LETTERS.charAt(WidgetLogic.dow(d))));
             rv.setTextColor(LETTERS[i], i == 6 ? 0xFFFFFFFF : 0xFF7A7A8E);

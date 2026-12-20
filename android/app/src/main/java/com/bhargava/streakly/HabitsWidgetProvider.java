@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Build;
 import android.widget.RemoteViews;
 
@@ -19,6 +20,12 @@ public class HabitsWidgetProvider extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) update(c, m, id);
         WidgetStore.scheduleMidnightRefresh(c);
+    }
+
+    /** Called while you drag the widget bigger or smaller. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle newOptions) {
+        update(c, m, id);
     }
 
     @Override
