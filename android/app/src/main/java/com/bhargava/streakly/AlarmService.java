@@ -97,6 +97,7 @@ public class AlarmService extends Service {
         startSound();
         startVibration();
         acquireWakeLock();
+        wakeScreen();
         openAlarmScreen();
         handler.removeCallbacks(autoStop);
         handler.postDelayed(autoStop, AUTO_STOP_MS);
@@ -192,6 +193,17 @@ public class AlarmService extends Service {
             if (vibrator == null || !vibrator.hasVibrator()) return;
             AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build();
             vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 800, 800}, 0), aa);
+        } catch (Exception ignored) {}
+    }
+
+    /** Switch the display on, in case the phone is sleeping. */
+    @SuppressWarnings("deprecation")
+    private void wakeScreen() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null || pm.isInteractive()) return;
+            pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "Streakly:screen").acquire(15_000L);
         } catch (Exception ignored) {}
     }
 

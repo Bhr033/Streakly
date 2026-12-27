@@ -63,15 +63,25 @@ public class ReminderScheduler {
                 String id = o.getString("id");
                 int code = id.hashCode();
                 PendingIntent pi = pending(c, code, id, o.optString("title", "Habit"), o.optString("sound", "default"));
-                if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
-                } else {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
-                }
+                setAlarm(c, am, when, pi);
                 codes.add(String.valueOf(code));
             } catch (Exception ignored) {}
         }
         prefs(c).edit().putStringSet(KEY_CODES, codes).apply();
+    }
+
+    /**
+     * Sets the alarm the same way a clock app does, so it fires on time even when the
+     * screen is off and the phone is in battery-saving sleep.
+     */
+    static void setAlarm(Context c, AlarmManager am, long when, PendingIntent pi) {
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
+            return;
+        }
+        PendingIntent show = PendingIntent.getActivity(c, 7004, new Intent(c, MainActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        am.setAlarmClock(new AlarmManager.AlarmClockInfo(when, show), pi);
     }
 
     static PendingIntent pending(Context c, int code, String id, String title, String sound) {
@@ -112,9 +122,14 @@ public class ReminderScheduler {
 
     /** Ring this habit again in a few minutes (Snooze button). */
     static void scheduleSnooze(Context c, String id, String title, String sound, int minutes) {
+        ringAfter(c, id, title, sound, minutes * 60_000L);
+    }
+
+    /** Ring once after a delay (used by Snooze and by the screen-off test). */
+    static void ringAfter(Context c, String id, String title, String sound, long delayMs) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null || id == null) return;
-        long when = System.currentTimeMillis() + minutes * 60_000L;
+        long when = System.currentTimeMillis() + delayMs;
         Intent i = new Intent(c, ReminderReceiver.class);
         i.setAction("com.bhargava.streakly.SNOOZE." + id.hashCode());
         i.putExtra("id", id);
@@ -123,11 +138,7 @@ public class ReminderScheduler {
         PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode() ^ 0x5A5A5A, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
-            } else {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
-            }
+            setAlarm(c, am, when, pi);
         } catch (Exception ignored) {}
     }
 

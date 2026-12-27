@@ -271,6 +271,41 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Rings in 10 seconds, so you can lock the phone and check the screen-off alarm. */
+        @JavascriptInterface
+        public void testAlarmLater() {
+            ReminderScheduler.ringAfter(MainActivity.this, "test", "🔥 Screen-off test", "default", 10_000L);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Now press the power button. The alarm rings in 10 seconds.", Toast.LENGTH_LONG).show());
+        }
+
+        /** Opens whichever phone setting is still blocking the screen-off alarm. */
+        @JavascriptInterface
+        public void alarmSettings() {
+            runOnUiThread(() -> {
+                try {
+                    android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+                    if (nm != null && !nm.areNotificationsEnabled()) {
+                        Toast.makeText(MainActivity.this, "Turn ON notifications for Streakly", Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } else if (Build.VERSION.SDK_INT >= 34 && nm != null && !nm.canUseFullScreenIntent()) {
+                        Toast.makeText(MainActivity.this, "Turn ON this switch", Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                Uri.parse("package:" + getPackageName())));
+                    } else {
+                        Toast.makeText(MainActivity.this,
+                                "Main permissions are ON. If it still fails, allow \"Show on lock screen\" and unrestricted battery here.",
+                                Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Couldn't open phone settings", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         /** Plays a few seconds of an alarm sound (used by the sound picker). */
         @JavascriptInterface
         public void previewSound(String key) {
