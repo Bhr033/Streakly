@@ -122,11 +122,11 @@ public class ReminderScheduler {
 
     /** Ring this habit again in a few minutes (Snooze button). */
     static void scheduleSnooze(Context c, String id, String title, String sound, int minutes) {
-        ringAfter(c, id, title, sound, minutes * 60_000L);
+        ringAfter(c, id, title, sound, minutes * 60_000L, 1);
     }
 
     /** Ring once after a delay (used by Snooze and by the screen-off test). */
-    static void ringAfter(Context c, String id, String title, String sound, long delayMs) {
+    static void ringAfter(Context c, String id, String title, String sound, long delayMs, int ring) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null || id == null) return;
         long when = System.currentTimeMillis() + delayMs;
@@ -135,6 +135,7 @@ public class ReminderScheduler {
         i.putExtra("id", id);
         i.putExtra("title", title);
         i.putExtra("sound", sound == null ? "default" : sound);
+        i.putExtra("ring", ring);
         PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode() ^ 0x5A5A5A, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {

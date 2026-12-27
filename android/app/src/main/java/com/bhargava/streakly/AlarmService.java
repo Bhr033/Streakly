@@ -23,7 +23,7 @@ import android.os.Vibrator;
 /**
  * Rings like a normal clock alarm: plays the phone's alarm tone on repeat,
  * vibrates, and shows the alarm screen with "Turn off" and "Snooze" buttons.
- * Stops by itself after 10 minutes if nobody turns it off.
+ * If nobody answers, it rings again every few minutes (see MAX_RINGS).
  */
 public class AlarmService extends Service {
 
@@ -33,7 +33,9 @@ public class AlarmService extends Service {
     static final String ACTION_STOP = "com.bhargava.streakly.ALARM_STOP";
     static final String ACTION_SNOOZE = "com.bhargava.streakly.ALARM_SNOOZE";
     static final int SNOOZE_MINUTES = 10;
-    static final long AUTO_STOP_MS = 10 * 60 * 1000L;
+    static final long AUTO_STOP_MS = 60 * 1000L;          // each ring lasts 1 minute
+    static final long REPEAT_GAP_MS = 5 * 60 * 1000L;     // ignored? ring again 5 minutes later
+    static final int MAX_RINGS = 5;                       // ...at most this many times in total
 
     static volatile boolean ringing = false;
 
@@ -41,17 +43,19 @@ public class AlarmService extends Service {
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable autoStop = this::stopAlarm;
+    private final Runnable autoStop = this::ringIgnored;
+    private int curRing = 1;
     private String curId = "";
     private String curTitle = "Habit";
     private String curSound = "default";
 
-    static void start(Context c, String id, String title, String sound) {
+    static void start(Context c, String id, String title, String sound, int ring) {
         Intent i = new Intent(c, AlarmService.class);
         i.setAction(ACTION_START);
         i.putExtra("id", id);
         i.putExtra("title", title);
         i.putExtra("sound", sound == null ? "default" : sound);
+        i.putExtra("ring", ring);
         c.startForegroundService(i);
     }
 
@@ -85,6 +89,7 @@ public class AlarmService extends Service {
         curTitle = title == null ? "Habit" : title;
         String snd = intent == null ? null : intent.getStringExtra("sound");
         curSound = snd == null ? "default" : snd;
+        curRing = intent == null ? 1 : intent.getIntExtra("ring", 1);
 
         createChannel(this);
         Notification n = buildNotification();
@@ -215,6 +220,14 @@ public class AlarmService extends Service {
             }
             if (!wakeLock.isHeld()) wakeLock.acquire(AUTO_STOP_MS + 60_000L);
         } catch (Exception ignored) {}
+    }
+
+    /** Nobody tapped Turn off or Snooze: go quiet, then come back a little later. */
+    private void ringIgnored() {
+        if (curRing < MAX_RINGS) {
+            ReminderScheduler.ringAfter(this, curId, curTitle, curSound, REPEAT_GAP_MS, curRing + 1);
+        }
+        stopAlarm();
     }
 
     void stopAlarm() {

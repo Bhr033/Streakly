@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void testAlarm() {
             try {
-                AlarmService.start(MainActivity.this, "test", "🔥 Test alarm", "default");
+                AlarmService.start(MainActivity.this, "test", "🔥 Test alarm", "default", 1);
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Couldn't start the alarm", Toast.LENGTH_LONG).show());
             }
@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
         /** Rings in 10 seconds, so you can lock the phone and check the screen-off alarm. */
         @JavascriptInterface
         public void testAlarmLater() {
-            ReminderScheduler.ringAfter(MainActivity.this, "test", "🔥 Screen-off test", "default", 10_000L);
+            ReminderScheduler.ringAfter(MainActivity.this, "test", "🔥 Screen-off test", "default", 10_000L, 1);
             runOnUiThread(() -> Toast.makeText(MainActivity.this,
                     "Now press the power button. The alarm rings in 10 seconds.", Toast.LENGTH_LONG).show());
         }

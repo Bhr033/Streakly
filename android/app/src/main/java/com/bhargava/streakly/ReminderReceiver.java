@@ -37,7 +37,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (id != null && !ReminderScheduler.isDoneToday(c, id)) {
                 String t = title == null ? "Habit" : title;
                 try {
-                    AlarmService.start(c, id, t, sound);
+                    AlarmService.start(c, id, t, sound, intent.getIntExtra("ring", 1));
                 } catch (Exception e) {
                     show(c, id, t); // the phone blocked the alarm — fall back to a normal notification
                 }
