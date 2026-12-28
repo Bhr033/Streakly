@@ -293,12 +293,6 @@ public class MainActivity extends Activity {
                         Toast.makeText(MainActivity.this, "Turn ON this switch", Toast.LENGTH_LONG).show();
                         startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                                 Uri.parse("package:" + getPackageName())));
-                    } else if (!android.provider.Settings.canDrawOverlays(MainActivity.this)) {
-                        Toast.makeText(MainActivity.this,
-                                "Turn ON \"Display over other apps\" for Streakly, so the alarm can fill the screen",
-                                Toast.LENGTH_LONG).show();
-                        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:" + getPackageName())));
                     } else {
                         Toast.makeText(MainActivity.this,
                                 "Main permissions are ON. If it still fails, allow \"Show on lock screen\" and unrestricted battery here.",
