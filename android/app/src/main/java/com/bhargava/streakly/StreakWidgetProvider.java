@@ -9,7 +9,7 @@ import android.widget.RemoteViews;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Widget 2: the daily streak (days in a row with every habit done) + the last 7 days. */
+/** Widget 2: the daily streak (days in a row with every habit done) + this week, Sunday to Saturday. */
 public class StreakWidgetProvider extends AppWidgetProvider {
 
     private static final int[] DOTS = {R.id.s_dot0, R.id.s_dot1, R.id.s_dot2, R.id.s_dot3, R.id.s_dot4, R.id.s_dot5, R.id.s_dot6};
@@ -41,7 +41,7 @@ public class StreakWidgetProvider extends AppWidgetProvider {
         List<WidgetLogic.Habit> due = WidgetLogic.dueOn(snap.habits, today);
         int done = 0;
         for (WidgetLogic.Habit h : due) if (WidgetLogic.isDone(h, today)) done++;
-        int[] week = WidgetLogic.lastSevenDays(snap.habits, today);
+        int[] week = WidgetLogic.currentWeek(snap.habits, today);
 
         // Small widget -> compact layout (no week dots); big enough -> full layout.
         Bundle opt = m.getAppWidgetOptions(widgetId);
@@ -63,9 +63,8 @@ public class StreakWidgetProvider extends AppWidgetProvider {
         rv.setTextColor(R.id.s_today, (snap.hasData && !due.isEmpty() && done == due.size()) ? 0xFF10B981 : 0xFF9A9AAE);
 
         for (int i = 0; i < 7 && !compact; i++) {
-            LocalDate d = today.minusDays(6 - i);
-            rv.setTextViewText(LETTERS[i], String.valueOf(DAY_LETTERS.charAt(WidgetLogic.dow(d))));
-            rv.setTextColor(LETTERS[i], i == 6 ? 0xFFFFFFFF : 0xFF7A7A8E);
+            rv.setTextViewText(LETTERS[i], String.valueOf(DAY_LETTERS.charAt(i)));
+            rv.setTextColor(LETTERS[i], i == WidgetLogic.dow(today) ? 0xFFFFFFFF : 0xFF7A7A8E);
             int color;
             switch (week[i]) {
                 case WidgetLogic.DAY_DONE:          color = 0xFF10B981; break; // green

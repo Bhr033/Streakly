@@ -87,11 +87,12 @@ final class WidgetLogic {
 
     static final int DAY_NONE = 0, DAY_DONE = 1, DAY_MISSED = 2, DAY_TODAY_PENDING = 3;
 
-    /** Status of the last 7 days, oldest first (index 6 = today). */
-    static int[] lastSevenDays(List<Habit> all, LocalDate today) {
+    /** Status of this week, fixed order: index 0 = Sunday ... 6 = Saturday. Days still to come are blank. */
+    static int[] currentWeek(List<Habit> all, LocalDate today) {
         int[] out = new int[7];
         for (int i = 0; i < 7; i++) {
-            LocalDate d = today.minusDays(6 - i);
+            LocalDate d = today.minusDays(dow(today) - i);
+            if (d.isAfter(today)) { out[i] = DAY_NONE; continue; }
             List<Habit> due = dueOn(all, d);
             if (due.isEmpty()) { out[i] = DAY_NONE; continue; }
             boolean allDone = true;
