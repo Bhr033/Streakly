@@ -13,3 +13,7 @@ Long-press the home screen → Widgets → **Streakly**:
 - **Streakly · Streak** — your daily streak (days in a row with every habit done), today's progress and this week (Sunday to Saturday).
 
 How it works: the website (`syncNativeWidgets()` in `web/index.html`) sends a snapshot of your habits to the app; the widgets draw from it. A tap on a widget updates the widget instantly and is queued; the website saves it to Firebase the next time the app is opened. Open the app once after updating so the widgets get their first snapshot.
+
+## Signing key
+
+The APK signing key is not stored in this repo. The build reads it from two repository secrets: `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. Never upload a keystore file or password here.

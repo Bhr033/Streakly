@@ -18,21 +18,20 @@ android {
     }
 
     // The same key signs every build, so a newer APK can install over an older one.
+    // The key is NOT stored in this repo: GitHub Actions supplies it from repository secrets.
     signingConfigs {
         release {
-            storeFile file("streakly.keystore")
-            storePassword "streakly2026"
+            def keyFile = System.getenv("KEYSTORE_FILE")
+            if (keyFile) storeFile file(keyFile)
+            storePassword System.getenv("KEYSTORE_PASSWORD")
             keyAlias "streakly"
-            keyPassword "streakly2026"
+            keyPassword System.getenv("KEYSTORE_PASSWORD")
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
-        }
-        debug {
             signingConfig signingConfigs.release
         }
     }
