@@ -68,7 +68,11 @@ public class StreakWidgetProvider extends AppWidgetProvider {
             int color;
             switch (week[i]) {
                 case WidgetLogic.DAY_DONE:          color = 0xFF10B981; break; // green
-                case WidgetLogic.DAY_MISSED:        color = 0xFF6B2D3E; break; // dim red
+                case WidgetLogic.DAY_MISSED_30:     color = 0xFFEAB308; break; // 1-30% missed: yellow
+                case WidgetLogic.DAY_MISSED_50:     color = 0xFFF97316; break; // 31-50% missed: orange
+                case WidgetLogic.DAY_MISSED_70:     color = 0xFFEF4444; break; // 51-70% missed: red
+                case WidgetLogic.DAY_MISSED_OVER_70:color = 0xFF6B2D3E; break; // 71-100% missed: dim red
+                case WidgetLogic.DAY_MISSED:        color = 0xFF6B2D3E; break; // legacy fallback
                 case WidgetLogic.DAY_TODAY_PENDING: color = 0xFF7C5CFF; break; // purple
                 default:                            color = 0xFF2A2A3A;        // nothing scheduled
             }
