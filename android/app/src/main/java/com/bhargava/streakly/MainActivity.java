@@ -167,6 +167,7 @@ public class MainActivity extends Activity {
         web.onResume();
         // Pick up anything tapped on the home-screen widget while the app was closed.
         web.evaluateJavascript("if(typeof syncNativeWidgets==='function')syncNativeWidgets();", null);
+        web.evaluateJavascript("if(typeof syncSteps==='function')syncSteps(true);", null);
     }
 
     @Override
@@ -216,6 +217,26 @@ public class MainActivity extends Activity {
             }
             final String msg = ok ? "Backup saved: " + where : "Couldn't save the backup file";
             runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void toast(String message) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public String stepsStatus() {
+            return StepSync.status(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void connectSteps() {
+            runOnUiThread(() -> StepSync.connect(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void readSteps(String datesJson) {
+            runOnUiThread(() -> StepSync.read(MainActivity.this, web, datesJson));
         }
 
         @JavascriptInterface

@@ -798,6 +798,54 @@ function syncNativeWidgets(){
 
 function mutate(fn){fn();renderAll();persist();}
 
+/* ----- steps from Health Connect (only used inside the Android app) ----- */
+// A habit named like "Walk 5000 steps" is ticked automatically once the phone has that many steps.
+function stepGoal(habit){
+  const m=/(\d[\d,]*)\s*(k)?\s*steps?\b/i.exec(habit.name||'');
+  if(!m)return 0;
+  return Number(m[1].replace(/,/g,''))*(m[2]?1000:1);
+}
+function stepsStatus(){
+  try{return window.StreaklyAndroid&&StreaklyAndroid.stepsStatus?StreaklyAndroid.stepsStatus():'';}catch(e){return '';}
+}
+let LAST_STEP_READ=0;
+function syncSteps(force){
+  const st=stepsStatus();
+  if(!st||st==='unsupported'||!APP_STARTED||PENDING_LEGACY||!DATA.habits.some(stepGoal))return;
+  if(st!=='ready'){ // ask once by itself; after that the Account page has a button
+    if(safeGet('streakly-steps-asked')!=='1'){safeSet('streakly-steps-asked','1');StreaklyAndroid.connectSteps();}
+    return;
+  }
+  if(!force&&Date.now()-LAST_STEP_READ<60000)return;
+  LAST_STEP_READ=Date.now();
+  const dates=[];
+  for(let i=0;i<7;i++)dates.push(formatDate(addDays(startOfToday(),-i)));
+  StreaklyAndroid.readSteps(JSON.stringify(dates));
+}
+// The phone calls this with the step total of one day.
+function onSteps(dStr,steps){
+  if(!APP_STARTED||PENDING_LEGACY)return;
+  const date=parseDate(dStr);
+  let changed=false;
+  const done=[];
+  DATA.habits.forEach(h=>{
+    const goal=stepGoal(h);
+    if(!goal||date>startOfToday()||!isActiveOn(h,date)||!isScheduled(h,date))return;
+    const target=habitTarget(h),current=getCount(h.id,dStr);
+    if(target>=1000){ // the habit counts the steps themselves
+      if(steps>current){setCount(h.id,dStr,steps);changed=true;}
+      return;
+    }
+    // Tick only once, so that if you untick it yourself it stays unticked.
+    const key='streakly-steps-'+h.id+'-'+dStr;
+    if(steps<goal||safeGet(key)==='1')return;
+    safeSet(key,'1');
+    if(current<target){setCount(h.id,dStr,target);changed=true;done.push(h.name);}
+  });
+  if(changed){renderAll();persist();}
+  if(done.length&&StreaklyAndroid.toast)StreaklyAndroid.toast('👟 Done from your steps: '+done.join(', '));
+}
+
 /* ---------------- EXPORT / IMPORT ---------------- */
 let PENDING_IMPORT=null;
 
@@ -1811,6 +1859,7 @@ function renderAll(){
   else if(PAGE==='account')main.innerHTML=accountHTML();
   syncNativeWidgets();
   syncNativeReminders();
+  syncSteps(false);
 }
 
 /* ---------------- SCREENS (loading / sign-in / setup) ---------------- */
@@ -1965,6 +2014,9 @@ function accountHTML(){
       <button class="btn secondary" onclick="StreaklyAndroid.testAlarmLater()">🌙 Test screen-off alarm</button>
       <button class="btn secondary" onclick="StreaklyAndroid.alarmSettings()">⚙ Alarm permissions</button>
     </div>`:''}
+    ${stepsStatus()==='needs_permission'?`<div class="modal-actions" style="margin-bottom:10px">
+      <button class="btn secondary" onclick="StreaklyAndroid.connectSteps()">👟 Connect Health Connect (steps)</button>
+    </div>`:''}${stepsStatus()==='ready'?`<p class="card-sub" style="margin:0 0 10px">👟 Health Connect is connected.</p>`:''}${stepsStatus()==='unsupported'?`<p class="card-sub" style="margin:0 0 10px">👟 Automatic step tracking needs Android 14 or later.</p>`:''}
     ${StreaklyAndroid.checkForUpdate?`<div class="modal-actions" style="margin-bottom:10px">
       <button class="btn secondary" onclick="StreaklyAndroid.checkForUpdate()">⬇ Check for updates</button>
     </div>`:''}`:''}
