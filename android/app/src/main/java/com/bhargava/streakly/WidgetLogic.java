@@ -86,6 +86,7 @@ final class WidgetLogic {
     }
 
     static final int DAY_NONE = 0, DAY_DONE = 1, DAY_MISSED = 2, DAY_TODAY_PENDING = 3;
+    static final int DAY_MISSED_30 = 4, DAY_MISSED_50 = 5, DAY_MISSED_70 = 6, DAY_MISSED_OVER_70 = 7;
 
     /** Status of this week, fixed order: index 0 = Sunday ... 6 = Saturday. Days still to come are blank. */
     static int[] currentWeek(List<Habit> all, LocalDate today) {
@@ -95,9 +96,21 @@ final class WidgetLogic {
             if (d.isAfter(today)) { out[i] = DAY_NONE; continue; }
             List<Habit> due = dueOn(all, d);
             if (due.isEmpty()) { out[i] = DAY_NONE; continue; }
-            boolean allDone = true;
-            for (Habit h : due) if (!isDone(h, d)) { allDone = false; break; }
-            out[i] = allDone ? DAY_DONE : (d.equals(today) ? DAY_TODAY_PENDING : DAY_MISSED);
+            int missed = 0;
+            for (Habit h : due) if (!isDone(h, d)) missed++;
+            if (missed == 0) {
+                out[i] = DAY_DONE;
+            } else if (d.equals(today)) {
+                out[i] = DAY_TODAY_PENDING;
+            } else if (missed * 100 <= 30 * due.size()) {
+                out[i] = DAY_MISSED_30;
+            } else if (missed * 100 <= 50 * due.size()) {
+                out[i] = DAY_MISSED_50;
+            } else if (missed * 100 <= 70 * due.size()) {
+                out[i] = DAY_MISSED_70;
+            } else {
+                out[i] = DAY_MISSED_OVER_70;
+            }
         }
         return out;
     }
