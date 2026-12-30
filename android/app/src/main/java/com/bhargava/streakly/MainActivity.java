@@ -165,6 +165,7 @@ public class MainActivity extends Activity {
         super.onResume();
         inForeground = true;
         web.onResume();
+        Updater.resume(this);
         // Pick up anything tapped on the home-screen widget while the app was closed.
         web.evaluateJavascript("if(typeof syncNativeWidgets==='function')syncNativeWidgets();", null);
     }
@@ -172,6 +173,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         inForeground = false;
+        Updater.pause();
         SoundPlayer.stopPreview();
         web.onPause();
         super.onPause();
